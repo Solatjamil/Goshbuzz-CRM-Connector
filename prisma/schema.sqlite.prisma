@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String               @id @default(cuid())
+  email         String               @unique
+  name          String
+  passwordHash  String?
+  emailVerified DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  memberships   Membership[]
+  sessions      Session[]
+  oauthCodes    OAuthAuthorizationCode[]
+  oauthTokens   OAuthToken[]
+  oauthStates   OAuthState[]
+}
+
+model Organization {
+  id          String                   @id @default(cuid())
+  name        String
+  slug        String                   @unique
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+  memberships Membership[]
+  connections CRMConnection[]
+  oauthCodes  OAuthAuthorizationCode[]
+  oauthTokens OAuthToken[]
+  oauthStates OAuthState[]
+}
+
+model Membership {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  role           String       @default("owner")
+  createdAt      DateTime     @default(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model CRMConnection {
+  id                   String           @id @default(cuid())
+  organizationId       String
+  provider             String
+  name                 String
+  status               String           @default("pending")
+  encryptedCredentials String
+  details              String           @default("{}")
+  lastTestAt           DateTime?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  organization         Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subAccounts          CRMSubAccount[]
+
+  @@unique([organizationId, provider])
+  @@index([organizationId, status])
+}
+
+model CRMSubAccount {
+  id           String       @id @default(cuid())
+  connectionId String
+  externalId   String
+  name         String
+  enabled      Boolean      @default(true)
+  details      String       @default("{}")
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  connection   CRMConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, externalId])
+  @@index([connectionId, enabled])
+}
+
+model OAuthClient {
+  id                        String                    @id @default(cuid())
+  clientId                  String                    @unique
+  clientSecretHash          String?
+  clientName                String                    @default("AI connector")
+  redirectUris              String
+  grantTypes                String                    @default("[\"authorization_code\",\"refresh_token\"]")
+  responseTypes             String                    @default("[\"code\"]")
+  tokenEndpointAuthMethod   String                    @default("none")
+  createdAt                 DateTime                  @default(now())
+  authorizationCodes        OAuthAuthorizationCode[]
+  tokens                    OAuthToken[]
+}
+
+model OAuthAuthorizationCode {
+  id                 String       @id @default(cuid())
+  codeHash           String       @unique
+  clientId           String
+  userId             String
+  organizationId     String
+  redirectUri        String
+  codeChallenge      String
+  codeChallengeMethod String
+  scopes             String       @default("crm:read crm:write")
+  resource           String
+  expiresAt          DateTime
+  usedAt             DateTime?
+  createdAt          DateTime     @default(now())
+  client             OAuthClient  @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, expiresAt])
+  @@index([userId, organizationId])
+}
+
+model OAuthToken {
+  id             String       @id @default(cuid())
+  tokenHash      String       @unique
+  kind           String
+  familyId       String
+  clientId       String
+  userId         String
+  organizationId String
+  scopes         String
+  resource       String
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  client         OAuthClient  @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, kind, expiresAt])
+  @@index([familyId, clientId])
+  @@index([organizationId, userId])
+}
+
+model OAuthState {
+  id             String       @id @default(cuid())
+  stateHash      String       @unique
+  provider       String
+  userId         String
+  organizationId String
+  expiresAt      DateTime
+  createdAt      DateTime     @default(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([provider, expiresAt])
+}

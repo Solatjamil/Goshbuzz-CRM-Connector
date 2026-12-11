@@ -1,0 +1,30 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next build
+/.next/
+/out/
+/build/
+
+# local env and databases
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+
+# generated prisma client artifacts
+/prisma/generated/
+
+# logs and OS files
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+*.pem
+
+# deployment
+.vercel
