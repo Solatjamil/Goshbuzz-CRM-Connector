@@ -1,0 +1,25 @@
+{
+  "schema_version": "v1",
+  "name_for_human": "Goshbuzz CRM Connector",
+  "name_for_model": "goshbuzz_crm_connector",
+  "description_for_human": "Connect Momentum AMS and GoHighLevel to your AI workspace.",
+  "description_for_model": "A tenant-scoped Remote MCP server for agency CRM search, lead synchronization, policy expirations, and confirmed GoHighLevel SMS.",
+  "auth": {
+    "type": "oauth",
+    "client_url": "https://YOUR_DOMAIN/oauth/authorize",
+    "authorization_url": "https://YOUR_DOMAIN/oauth/authorize",
+    "scope": "crm:read crm:write",
+    "authorization_content_type": "application/x-www-form-urlencoded",
+    "verification_tokens": {
+      "openai": "REPLACE_WITH_OPENAI_VERIFICATION_TOKEN_IF_REQUESTED"
+    }
+  },
+  "api": {
+    "type": "openapi",
+    "url": "https://YOUR_DOMAIN/openapi.yaml",
+    "is_user_authenticated": true
+  },
+  "logo_url": "https://YOUR_DOMAIN/icon.svg",
+  "contact_email": "REPLACE_WITH_SUPPORT_EMAIL",
+  "legal_info_url": "https://YOUR_DOMAIN/terms"
+}
