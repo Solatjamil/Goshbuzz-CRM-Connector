@@ -2,7 +2,7 @@
 
 A multi-tenant web portal and stateless Remote MCP server for connecting Momentum AMS (NowCerts) and GoHighLevel sub-accounts to AI clients. The app uses the official Model Context Protocol TypeScript SDK over Streamable HTTP at `/api/mcp`, an OAuth 2.1 authorization-code flow with PKCE, Prisma, and encrypted provider credentials.
 
-> **Vercel:** Yes. The Next.js app can be deployed to Vercel. Use a managed PostgreSQL database for production; Vercel's function filesystem is ephemeral, so SQLite is for local development or persistent single-server environments only. The app is not deployed from this workspace yet; deployment requires your own Vercel project, domain, database, and provider OAuth credentials.
+> **Vercel:** Yes. The Next.js app can be deployed to Vercel. Use a managed PostgreSQL database for production; Vercel's function filesystem is ephemeral, so SQLite is for local development or persistent single-server environments only. A production deployment needs a Vercel project, public domain, database, and any provider settings required for the features you enable.
 
 ## What is included
 
@@ -29,8 +29,8 @@ The provider APIs and directory review rules can change. Connection tests use li
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | Yes | PostgreSQL pooled/runtime connection URL in production (use a managed provider). SQLite is only for local development with `prisma/schema.sqlite.prisma`. |
-| `DIRECT_URL` | Yes for PostgreSQL | Non-pooled PostgreSQL URL used by Prisma migrations. If your provider has no pooler, set this to the same value as `DATABASE_URL`. |
+| `DATABASE_URL_POOLED` | Yes for PostgreSQL | Pooled/runtime PostgreSQL URL used by the app. Prisma Postgres on Vercel provides this variable automatically; for providers without a pooler, use the same value as `DATABASE_URL`. |
+| `DATABASE_URL` | Yes for PostgreSQL | Direct, non-pooled PostgreSQL URL used by Prisma migrations and CLI tools. SQLite is only for local development with `prisma/schema.sqlite.prisma`. |
 | `ENCRYPTION_KEY` | Yes | 32-byte key in 64-character hex or base64; used for AES-256-GCM credential encryption. Generate with `openssl rand -hex 32`. Keep stable and backed up securely. |
 | `APP_URL` | Production | Canonical public HTTPS origin (no trailing slash), e.g. `https://connector.example.com`. Used for OAuth issuer/resource URLs and redirects. |
 | `GHL_CLIENT_ID` | GHL OAuth | GoHighLevel Marketplace OAuth client ID. |
@@ -50,7 +50,7 @@ Additional environment variables: `VERCEL_URL` is read automatically by Vercel i
 
 ```bash
 cp .env.example .env
-# Edit DATABASE_URL, ENCRYPTION_KEY, and any provider settings.
+# Set DATABASE_URL (direct) and DATABASE_URL_POOLED (runtime), plus ENCRYPTION_KEY and any provider settings.
 openssl rand -hex 32 # copy its output into ENCRYPTION_KEY
 npm install
 npm run db:generate
@@ -113,7 +113,7 @@ The repository is configured as a standard Next.js deployment: Node.js 22.x, `np
 ### 1. Prepare PostgreSQL
 
 1. Provision a managed PostgreSQL database. You can choose a Vercel Marketplace integration or an external Prisma-compatible provider; importing this repository does **not** create a database.
-2. Copy the provider's pooled/runtime connection string to `DATABASE_URL`. Copy its direct, non-pooled connection string to `DIRECT_URL` for Prisma migrations. If the provider offers no pooler, use the same valid PostgreSQL URL for both. Follow the provider's SSL and serverless pooling guidance.
+2. Set `DATABASE_URL_POOLED` to the provider's pooled/runtime connection string and `DATABASE_URL` to its direct, non-pooled connection string for Prisma migrations. The Prisma Postgres Vercel integration supplies these as `DATABASE_URL_POOLED` and `DATABASE_URL`, respectively—leave those integration-managed values in place. If the provider offers no pooler, set both variables to the same valid PostgreSQL URL. Follow the provider's SSL and serverless pooling guidance.
 3. Before production, use a separate staging database to test `npm run db:migrate`. The checked-in initial SQL migration is not run automatically during Vercel builds/deploys. Do not use `npm run db:push` against production.
 
 ### 2. Import the app
@@ -128,8 +128,8 @@ In **Project → Settings → Environment Variables**, add the production values
 
 Required before the app can serve a real workspace:
 
-- `DATABASE_URL` — pooled/runtime PostgreSQL URL, if your provider supplies one.
-- `DIRECT_URL` — direct PostgreSQL URL for migration commands; use the same as `DATABASE_URL` when no pooler is available.
+- `DATABASE_URL_POOLED` — pooled/runtime PostgreSQL URL used by the app. Prisma Postgres on Vercel supplies this automatically.
+- `DATABASE_URL` — direct PostgreSQL URL used by Prisma migration commands. Prisma Postgres on Vercel supplies this automatically; for providers without a pooler, set this and `DATABASE_URL_POOLED` to the same URL.
 - `ENCRYPTION_KEY` — generate locally with `openssl rand -hex 32`, then paste the output into Vercel. Back it up securely and keep it stable; changing it without re-encrypting stored CRM credentials makes them unreadable.
 - `APP_URL` — your final canonical HTTPS origin only, for example `https://connector.example.com`, with no trailing slash or path. Set it before the first deployment that will be used for OAuth.
 
@@ -152,16 +152,16 @@ Apply variable changes to the intended Vercel environment, then redeploy—chang
 
 ### 5. Apply the database migration
 
-Run the checked-in migration once, from a trusted environment that has the Production `DIRECT_URL` and Prisma engine available. One CLI approach is:
+Run the checked-in migration once, from a trusted environment that has the Production direct `DATABASE_URL` and Prisma engine available. One CLI approach is:
 
 ```bash
 npx vercel login
 npx vercel link
-npx vercel env pull .env.production.local --environment=production
+npx vercel env pull .env --environment=production
 npm run db:migrate
 ```
 
-The pulled `.env.production.local` is ignored by Git; keep it private and remove it from shared machines after use. Confirm `DIRECT_URL` points to the intended database before running the command. Validate the migration against staging first. Vercel builds intentionally do not mutate the production database.
+Prisma CLI loads the root `.env` file, which is ignored by Git; keep it private and remove it from shared machines after use. If you already have a local `.env`, back it up before pulling Production values. Confirm `DATABASE_URL` points to the intended direct database before running the command. Validate the migration against staging first. Vercel builds intentionally do not mutate the production database.
 
 ### 6. Configure OAuth and domain verification
 
