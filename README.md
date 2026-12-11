@@ -157,11 +157,11 @@ Run the checked-in migration once, from a trusted environment that has the Produ
 ```bash
 npx vercel login
 npx vercel link
-npx vercel env pull .env.production.local --environment=production
+npx vercel env pull .env --environment=production
 npm run db:migrate
 ```
 
-The pulled `.env.production.local` is ignored by Git; keep it private and remove it from shared machines after use. Confirm `DATABASE_URL` points to the intended direct database before running the command. Validate the migration against staging first. Vercel builds intentionally do not mutate the production database.
+Prisma CLI loads the root `.env` file, which is ignored by Git; keep it private and remove it from shared machines after use. If you already have a local `.env`, back it up before pulling Production values. Confirm `DATABASE_URL` points to the intended direct database before running the command. Validate the migration against staging first. Vercel builds intentionally do not mutate the production database.
 
 ### 6. Configure OAuth and domain verification
 
